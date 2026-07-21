@@ -1,10 +1,34 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../hooks/useAuth';
 
 export default function SignIn() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
+  const [error, setError] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const { login } = useAuth();
+  const navigate = useNavigate();
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setIsLoading(true);
+
+    try {
+      // Use email as username for login (or extract username from email)
+      await login(email, password);
+      if (rememberMe) {
+        // Token is already persisted in localStorage by useAuth
+      }
+      navigate('/student/dashboard');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Login failed');
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   return (
     <div className="min-h-screen w-full flex items-center justify-center p-4" style={{ backgroundColor: '#f3f4f6' }}>
@@ -37,9 +61,15 @@ export default function SignIn() {
           <h2 className="text-xl font-bold mb-1" style={{ color: '#111827' }}>Sign in to your account</h2>
           <p className="text-sm mb-6" style={{ color: '#6b7280' }}>Enter your credentials to continue</p>
 
-          <form className="space-y-4" onSubmit={(e) => e.preventDefault()}>
+          {error && (
+            <div className="mb-4 p-3 rounded-lg text-sm" style={{ backgroundColor: '#fef2f2', color: '#dc2626' }}>
+              {error}
+            </div>
+          )}
+
+          <form className="space-y-4" onSubmit={handleSubmit}>
             <div>
-              <label className="block text-sm font-medium mb-1.5" style={{ color: '#374151' }}>Email address</label>
+              <label className="block text-sm font-medium mb-1.5" style={{ color: '#374151' }}>Email / Username</label>
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: '#9ca3af' }}>
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
@@ -47,12 +77,13 @@ export default function SignIn() {
                   </svg>
                 </span>
                 <input
-                  type="email"
+                  type="text"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full pl-10 pr-4 py-2.5 rounded-lg text-sm outline-none transition-colors"
                   style={{ border: '1px solid #e5e7eb', color: '#111827' }}
-                  placeholder="you@example.com"
+                  placeholder="you@example.com or username"
+                  required
                 />
               </div>
             </div>
@@ -72,6 +103,7 @@ export default function SignIn() {
                   className="w-full pl-10 pr-4 py-2.5 rounded-lg text-sm outline-none transition-colors"
                   style={{ border: '1px solid #e5e7eb', color: '#111827' }}
                   placeholder="••••••••"
+                  required
                 />
               </div>
             </div>
@@ -94,10 +126,11 @@ export default function SignIn() {
 
             <button
               type="submit"
-              className="w-full py-2.5 rounded-lg text-sm font-medium text-white border-none cursor-pointer transition-opacity hover:opacity-90"
+              disabled={isLoading}
+              className="w-full py-2.5 rounded-lg text-sm font-medium text-white border-none cursor-pointer transition-opacity hover:opacity-90 disabled:opacity-50"
               style={{ backgroundColor: '#4f46e5' }}
             >
-              Sign In
+              {isLoading ? 'Signing in...' : 'Sign In'}
             </button>
           </form>
 
@@ -111,10 +144,20 @@ export default function SignIn() {
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <Link to="/lecturer/dashboard" className="py-2.5 rounded-lg text-xs font-medium border cursor-pointer bg-white hover:bg-gray-50 transition-colors no-underline flex items-center justify-center" style={{ color: '#4b5563', borderColor: '#e5e7eb' }}>
+            <button
+              onClick={() => { setEmail('lecturer'); setPassword('demo123'); }}
+              className="py-2.5 rounded-lg text-xs font-medium border cursor-pointer bg-white hover:bg-gray-50 transition-colors"
+              style={{ color: '#4b5563', borderColor: '#e5e7eb' }}
+            >
               Use Lecturer
-            </Link>
-            <Link to="/student/dashboard" className="py-2.5 rounded-lg text-xs font-medium border cursor-pointer bg-white hover:bg-gray-50 transition-colors no-underline flex items-center justify-center" style={{ color: '#4b5563', borderColor: '#e5e7eb' }}>Use Student</Link>
+            </button>
+            <button
+              onClick={() => { setEmail('student'); setPassword('demo123'); }}
+              className="py-2.5 rounded-lg text-xs font-medium border cursor-pointer bg-white hover:bg-gray-50 transition-colors"
+              style={{ color: '#4b5563', borderColor: '#e5e7eb' }}
+            >
+              Use Student
+            </button>
           </div>
 
           <p className="text-center text-sm mt-6" style={{ color: '#6b7280' }}>

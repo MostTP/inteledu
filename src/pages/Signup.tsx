@@ -1,12 +1,53 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../hooks/useAuth';
 
 export default function SignUp() {
   const [role, setRole] = useState<'lecturer' | 'student' | null>(null);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordConfirm, setPasswordConfirm] = useState('');
   const [agreed, setAgreed] = useState(false);
+  const [error, setError] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const { register } = useAuth();
+  const navigate = useNavigate();
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+
+    if (password !== passwordConfirm) {
+      setError('Passwords do not match');
+      return;
+    }
+    if (!agreed) {
+      setError('Please agree to the terms');
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const nameParts = fullName.trim().split(' ');
+      await register({
+        username: username || email.split('@')[0],
+        email,
+        password,
+        password_confirm: passwordConfirm,
+        first_name: nameParts[0] || '',
+        last_name: nameParts.slice(1).join(' ') || '',
+        institution: '',
+        department: role || '',
+      });
+      navigate('/student/dashboard');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Registration failed');
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   return (
     <div className="min-h-screen w-full flex items-center justify-center p-4" style={{ backgroundColor: '#f3f4f6' }}>
@@ -39,7 +80,13 @@ export default function SignUp() {
           <h2 className="text-xl font-bold mb-1" style={{ color: '#111827' }}>Create your account</h2>
           <p className="text-sm mb-6" style={{ color: '#6b7280' }}>Get started in seconds — pick your role below</p>
 
-          <form className="space-y-4" onSubmit={(e) => e.preventDefault()}>
+          {error && (
+            <div className="mb-4 p-3 rounded-lg text-sm" style={{ backgroundColor: '#fef2f2', color: '#dc2626' }}>
+              {error}
+            </div>
+          )}
+
+          <form className="space-y-4" onSubmit={handleSubmit}>
             {/* Role Selection */}
             <div>
               <label className="block text-sm font-medium mb-2" style={{ color: '#374151' }}>I am a</label>
@@ -96,8 +143,23 @@ export default function SignUp() {
                   className="w-full pl-10 pr-4 py-2.5 rounded-lg text-sm outline-none transition-colors"
                   style={{ border: '1px solid #e5e7eb', color: '#111827' }}
                   placeholder="John Doe"
+                  required
                 />
               </div>
+            </div>
+
+            {/* Username */}
+            <div>
+              <label className="block text-sm font-medium mb-1.5" style={{ color: '#374151' }}>Username</label>
+              <input
+                type="text"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-lg text-sm outline-none transition-colors"
+                style={{ border: '1px solid #e5e7eb', color: '#111827' }}
+                placeholder="johndoe"
+                required
+              />
             </div>
 
             {/* Email */}
@@ -116,6 +178,7 @@ export default function SignUp() {
                   className="w-full pl-10 pr-4 py-2.5 rounded-lg text-sm outline-none transition-colors"
                   style={{ border: '1px solid #e5e7eb', color: '#111827' }}
                   placeholder="you@example.com"
+                  required
                 />
               </div>
             </div>
@@ -136,8 +199,23 @@ export default function SignUp() {
                   className="w-full pl-10 pr-4 py-2.5 rounded-lg text-sm outline-none transition-colors"
                   style={{ border: '1px solid #e5e7eb', color: '#111827' }}
                   placeholder="••••••••"
+                  required
                 />
               </div>
+            </div>
+
+            {/* Confirm Password */}
+            <div>
+              <label className="block text-sm font-medium mb-1.5" style={{ color: '#374151' }}>Confirm Password</label>
+              <input
+                type="password"
+                value={passwordConfirm}
+                onChange={(e) => setPasswordConfirm(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-lg text-sm outline-none transition-colors"
+                style={{ border: '1px solid #e5e7eb', color: '#111827' }}
+                placeholder="••••••••"
+                required
+              />
             </div>
 
             {/* Terms Checkbox */}
@@ -156,10 +234,11 @@ export default function SignUp() {
 
             <button
               type="submit"
-              className="w-full py-2.5 rounded-lg text-sm font-medium text-white border-none cursor-pointer transition-opacity hover:opacity-90"
+              disabled={isLoading}
+              className="w-full py-2.5 rounded-lg text-sm font-medium text-white border-none cursor-pointer transition-opacity hover:opacity-90 disabled:opacity-50"
               style={{ backgroundColor: '#4f46e5' }}
             >
-              Create Account
+              {isLoading ? 'Creating account...' : 'Create Account'}
             </button>
           </form>
 

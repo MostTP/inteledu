@@ -1,4 +1,5 @@
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../hooks/useAuth';
 
 const navItems = [
   { 
@@ -7,15 +8,6 @@ const navItems = [
     icon: (
       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.5">
         <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
-      </svg>
-    )
-  },
-  { 
-    label: 'Summarizer', 
-    path: '/student/summarizer', 
-    icon: (
-      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.5">
-        <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 010 3.75H5.625a1.875 1.875 0 010-3.75z" />
       </svg>
     )
   },
@@ -51,6 +43,13 @@ const navItems = [
 
 export default function StudentSidebar() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { user, logout } = useAuth();
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/signin');
+  };
 
   return (
     <aside 
@@ -74,14 +73,18 @@ export default function StudentSidebar() {
       <div className="px-6 py-4 flex items-center gap-3">
         <div className="w-10 h-10 rounded-full overflow-hidden">
           <img 
-            src="https://api.dicebear.com/7.x/avataaars/svg?seed=praise" 
-            alt="Praise Olajide" 
+            src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.username || 'default'}`} 
+            alt={user?.full_name || 'User'} 
             className="w-full h-full object-cover" 
           />
         </div>
-        <div>
-          <p className="text-sm font-semibold" style={{ color: '#111827' }}>Praise Olajide</p>
-          <p className="text-xs" style={{ color: '#9ca3af' }}>opraisd@gmail.com</p>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold truncate" style={{ color: '#111827' }}>
+            {user?.full_name || user?.username || 'Student'}
+          </p>
+          <p className="text-xs truncate" style={{ color: '#9ca3af' }}>
+            {user?.email || 'student@edumind.com'}
+          </p>
         </div>
       </div>
 
@@ -109,7 +112,8 @@ export default function StudentSidebar() {
       {/* Logout */}
       <div className="px-4 pb-6 pt-4" style={{ borderTop: '1px solid #e5e7eb' }}>
         <button 
-          className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer border-none bg-transparent" 
+          onClick={handleLogout}
+          className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer border-none bg-transparent hover:bg-gray-50" 
           style={{ color: '#6b7280' }}
         >
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1.5">

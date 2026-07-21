@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import StudentSidebar from '../Components/StudentSidebar';
 import { useSearchParams } from 'react-router-dom';
 

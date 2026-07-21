@@ -1,5 +1,7 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import StudentSidebar from '../Components/StudentSidebar';
+import { useAuth } from '../hooks/useAuth';
+import { authApi } from '../api/auth';
 
 type Tab = 'profile' | 'preferences' | 'security';
 
@@ -34,13 +36,20 @@ const tabs = [
 ];
 
 export default function SettingsPage() {
+  const { user, updateProfile } = useAuth();
   const [activeTab, setActiveTab] = useState<Tab>('profile');
+  
+  // Profile state
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState('');
   const [profile, setProfile] = useState({
     fullName: '',
     email: '',
     institution: '',
-    bio: '',
+    department: '',
   });
+  
+  // Preferences state
   const [preferences, setPreferences] = useState({
     theme: 'light' as 'light' | 'dark' | 'system',
     language: '',
@@ -48,12 +57,29 @@ export default function SettingsPage() {
     highContrast: false,
     reducedMotion: false,
   });
+  
+  // Security state
   const [passwords, setPasswords] = useState({
     current: '',
     new: '',
     confirm: '',
   });
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [passwordMessage, setPasswordMessage] = useState('');
+  
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Load user data when available
+  useEffect(() => {
+    if (user) {
+      setProfile({
+        fullName: user.full_name || '',
+        email: user.email || '',
+        institution: user.institution || '',
+        department: user.department || '',
+      });
+    }
+  }, [user]);
 
   const handlePhotoChange = () => {
     fileInputRef.current?.click();
@@ -63,6 +89,67 @@ export default function SettingsPage() {
     const file = e.target.files?.[0];
     if (file) {
       console.log('Selected photo:', file.name);
+      // TODO: Implement avatar upload API
+    }
+  };
+
+  const handleProfileSave = async () => {
+    setIsSaving(true);
+    setSaveMessage('');
+    try {
+      const nameParts = profile.fullName.trim().split(' ');
+      await updateProfile({
+        first_name: nameParts[0] || '',
+        last_name: nameParts.slice(1).join(' ') || '',
+        email: profile.email,
+        institution: profile.institution,
+        department: profile.department,
+      });
+      setSaveMessage('Profile updated successfully!');
+      setTimeout(() => setSaveMessage(''), 3000);
+    } catch (err) {
+      setSaveMessage(err instanceof Error ? err.message : 'Failed to update profile');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handlePasswordChange = async () => {
+    setPasswordMessage('');
+    
+    if (!passwords.current || !passwords.new || !passwords.confirm) {
+      setPasswordMessage('All fields are required');
+      return;
+    }
+    
+    if (passwords.new !== passwords.confirm) {
+      setPasswordMessage('New passwords do not match');
+      return;
+    }
+    
+    if (passwords.new.length < 8) {
+      setPasswordMessage('Password must be at least 8 characters');
+      return;
+    }
+
+    setIsChangingPassword(true);
+    try {
+      const response = await authApi.changePassword({
+        old_password: passwords.current,
+        new_password: passwords.new,
+        new_password_confirm: passwords.confirm,
+      });
+      
+      // Update token after password change
+      localStorage.setItem('token', response.token);
+      
+      setPasswords({ current: '', new: '', confirm: '' });
+      setPasswordMessage('Password updated successfully!');
+      setTimeout(() => setPasswordMessage(''), 3000);
+    } catch (err) {
+      setPasswordMessage(err instanceof Error ? err.message : 'Failed to update password');
+    } finally {
+      setIsChangingPassword(false);
     }
   };
 
@@ -116,11 +203,24 @@ export default function SettingsPage() {
             <div>
               <h2 className="text-lg font-semibold mb-1" style={{ color: '#111827' }}>Profile Information</h2>
               
+              {/* Save Message */}
+              {saveMessage && (
+                <div className="mt-4 mb-4 p-3 rounded-xl text-sm"
+                  style={{ 
+                    backgroundColor: saveMessage.includes('success') ? '#ecfdf5' : '#fef2f2',
+                    color: saveMessage.includes('success') ? '#059669' : '#dc2626',
+                    border: `1px solid ${saveMessage.includes('success') ? '#a7f3d0' : '#fecaca'}`
+                  }}
+                >
+                  {saveMessage}
+                </div>
+              )}
+              
               {/* Photo */}
               <div className="flex items-center gap-4 mt-6 mb-8">
                 <div className="w-16 h-16 rounded-full overflow-hidden" style={{ backgroundColor: '#e5e7eb' }}>
                   <img
-                    src="https://api.dicebear.com/7.x/avataaars/svg?seed=praise"
+                    src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.username || 'default'}`}
                     alt="Profile"
                     className="w-full h-full object-cover"
                   />
@@ -177,12 +277,12 @@ export default function SettingsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-2" style={{ color: '#111827' }}>Bio</label>
-                  <textarea
-                    value={profile.bio}
-                    onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
-                    rows={3}
-                    className="w-full px-4 py-3 rounded-xl text-sm outline-none resize-none"
+                  <label className="block text-sm font-medium mb-2" style={{ color: '#111827' }}>Department</label>
+                  <input
+                    type="text"
+                    value={profile.department}
+                    onChange={(e) => setProfile({ ...profile, department: e.target.value })}
+                    className="w-full px-4 py-3 rounded-xl text-sm outline-none"
                     style={{ border: '1px solid #e5e7eb', color: '#111827' }}
                   />
                 </div>
@@ -191,10 +291,12 @@ export default function SettingsPage() {
               {/* Save Button */}
               <div className="flex justify-end mt-8">
                 <button
-                  className="px-6 py-2.5 rounded-xl text-sm font-medium border-none cursor-pointer transition-colors"
+                  onClick={handleProfileSave}
+                  disabled={isSaving}
+                  className="px-6 py-2.5 rounded-xl text-sm font-medium border-none cursor-pointer transition-colors disabled:opacity-50"
                   style={{ backgroundColor: '#4f46e5', color: '#ffffff' }}
                 >
-                  Save Changes
+                  {isSaving ? 'Saving...' : 'Save Changes'}
                 </button>
               </div>
             </div>
@@ -277,6 +379,19 @@ export default function SettingsPage() {
               <h2 className="text-lg font-semibold mb-1" style={{ color: '#111827' }}>Password</h2>
               <p className="text-sm mb-6" style={{ color: '#6b7280' }}>Update your password to keep your account secure.</p>
 
+              {/* Password Message */}
+              {passwordMessage && (
+                <div className="mb-4 p-3 rounded-xl text-sm"
+                  style={{ 
+                    backgroundColor: passwordMessage.includes('success') ? '#ecfdf5' : '#fef2f2',
+                    color: passwordMessage.includes('success') ? '#059669' : '#dc2626',
+                    border: `1px solid ${passwordMessage.includes('success') ? '#a7f3d0' : '#fecaca'}`
+                  }}
+                >
+                  {passwordMessage}
+                </div>
+              )}
+
               <div className="space-y-6">
                 <div>
                   <label className="block text-sm font-medium mb-2" style={{ color: '#111827' }}>Current Password</label>
@@ -316,10 +431,12 @@ export default function SettingsPage() {
               {/* Update Button */}
               <div className="flex justify-end mt-8">
                 <button
-                  className="px-6 py-2.5 rounded-xl text-sm font-medium border-none cursor-pointer transition-colors"
+                  onClick={handlePasswordChange}
+                  disabled={isChangingPassword}
+                  className="px-6 py-2.5 rounded-xl text-sm font-medium border-none cursor-pointer transition-colors disabled:opacity-50"
                   style={{ backgroundColor: '#4f46e5', color: '#ffffff' }}
                 >
-                  Update Password
+                  {isChangingPassword ? 'Updating...' : 'Update Password'}
                 </button>
               </div>
             </div>
